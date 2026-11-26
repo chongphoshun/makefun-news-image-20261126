@@ -13,7 +13,9 @@ strip, twelve main stories and twenty-one briefs. v2 adds a UTC timeline
 of the day (overnight strikes, the 02:10 BoK press conference, the 09:22
 UK reservist letters, the 12:30 ECB account), a small drawn scene beside
 every hero and main story, and reworked map labels with clean leader
-lines.
+lines. v3 redraws three scenes that read badly at 26 px — the Kyiv
+missile is now a horizontal rocket, the Macy's balloon now carries a
+basket, and the Dubai tanker now shows a blast burst at the bow.
 
 Every story happened or was first reported on 26 November 2026, and every
 story carries its own date line. Items first reported that day are marked
@@ -38,8 +40,8 @@ python3 draw.py
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
 ```
 
-That writes `out/entry.png` (216,647 bytes, sha256
-`d1ab39202bbf531dd5d25b7eb5e99a91084d45565fc7beb8e6e209bc06e7327b`).
+That writes `out/entry.png` (216,703 bytes, sha256
+`284d5f23e935affa9341beb51afda678e3e3109b2ce36dab4ecf1eb1eced657e`).
 Without `MAKEFUN_OUTPUT_DIR` set, the image goes to `/output/entry.png`.
 Running `main.py` twice from any working directory writes byte-identical
 output.

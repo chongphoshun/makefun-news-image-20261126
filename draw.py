@@ -271,14 +271,23 @@ def draw_icon(d, kind, x, y, s):
                   outline=INK, width=2)
         d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=RED)
     elif kind == "missile":
-        d.polygon(_pts(x, y, s, [(0.30, 0.72), (0.52, 0.18), (0.72, 0.30),
-                                 (0.50, 0.84)]), outline=INK, width=2)
-        d.polygon(_pts(x, y, s, [(0.30, 0.72), (0.14, 0.86), (0.38, 0.88)]),
-                  outline=INK, width=2)
-        d.polygon(_pts(x, y, s, [(0.50, 0.84), (0.62, 0.98), (0.72, 0.78)]),
+        # Horizontal rocket, nose right: body + cone + fins + flame.
+        d.rectangle([x + s * 0.10, y + s * 0.42, x + s * 0.62, y + s * 0.58],
+                    outline=INK, width=2, fill=PAPER)
+        d.polygon(_pts(x, y, s, [(0.62, 0.42), (0.88, 0.50), (0.62, 0.58)]),
                   fill=RED)
-        d.line([(x + s * 0.52, y + s * 0.18), (x + s * 0.72, y + s * 0.30)],
-               fill=INK, width=2)
+        d.polygon(_pts(x, y, s, [(0.16, 0.42), (0.06, 0.26), (0.28, 0.42)]),
+                  outline=INK, width=2)
+        d.polygon(_pts(x, y, s, [(0.16, 0.58), (0.06, 0.74), (0.28, 0.58)]),
+                  outline=INK, width=2)
+        d.polygon(_pts(x, y, s, [(0.10, 0.45), (0.02, 0.50), (0.10, 0.55)]),
+                  fill=RED)
+        d.ellipse([x + s * 0.48, y + s * 0.46, x + s * 0.56, y + s * 0.54],
+                  fill=GREY)
+        d.line([(x + s * 0.02, y + s * 0.34), (x + s * 0.08, y + s * 0.34)],
+               fill=GREY, width=2)
+        d.line([(x + s * 0.02, y + s * 0.66), (x + s * 0.06, y + s * 0.66)],
+               fill=GREY, width=2)
     elif kind == "building":
         d.rectangle([x + s * 0.22, y + s * 0.18, x + s * 0.78, y + s * 0.88],
                     outline=INK, width=2)
@@ -331,10 +340,21 @@ def draw_icon(d, kind, x, y, s):
                   outline=INK, width=2)
         d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=RED)
     elif kind == "balloon":
-        d.ellipse([x + s * 0.22, y + s * 0.06, x + s * 0.78, y + s * 0.58],
+        # Parade balloon with basket: envelope + seams + knot + basket.
+        d.ellipse([x + s * 0.18, y + s * 0.06, x + s * 0.82, y + s * 0.52],
                   outline=RED, width=2)
-        d.line(_pts(x, y, s, [(0.50, 0.58), (0.42, 0.72), (0.58, 0.84),
-                              (0.50, 0.94)]), fill=INK, width=2)
+        d.line([(x + s * 0.36, y + s * 0.12), (x + s * 0.36, y + s * 0.46)],
+               fill=GREY, width=2)
+        d.line([(x + s * 0.64, y + s * 0.12), (x + s * 0.64, y + s * 0.46)],
+               fill=GREY, width=2)
+        d.polygon(_pts(x, y, s, [(0.46, 0.52), (0.54, 0.52), (0.50, 0.60)]),
+                  fill=RED)
+        d.line([(x + s * 0.50, y + s * 0.60), (x + s * 0.36, y + s * 0.78)],
+               fill=INK, width=2)
+        d.line([(x + s * 0.50, y + s * 0.60), (x + s * 0.64, y + s * 0.78)],
+               fill=INK, width=2)
+        d.rectangle([x + s * 0.34, y + s * 0.78, x + s * 0.66, y + s * 0.93],
+                    outline=INK, width=2)
     elif kind == "flame":
         d.polygon(_pts(x, y, s, [(0.50, 0.06), (0.72, 0.34), (0.84, 0.58),
                                  (0.68, 0.88), (0.32, 0.88), (0.16, 0.58),
@@ -360,17 +380,18 @@ def draw_icon(d, kind, x, y, s):
         d.line([(x + s * 0.10, y + s * 0.76), (x + s * 0.90, y + s * 0.76)],
                fill=RED, width=2)
     elif kind == "tanker":
+        # Hull + bridge, with a blast burst at the bow, not a lone star.
         d.polygon(_pts(x, y, s, [(0.10, 0.62), (0.90, 0.62), (0.76, 0.84),
                                  (0.24, 0.84)]), outline=INK, width=2)
         d.rectangle([x + s * 0.58, y + s * 0.34, x + s * 0.76, y + s * 0.62],
                     outline=INK, width=2)
-        star = []
-        for i in range(10):
-            ang = 3.14159 * i / 5
-            r = s * (0.16 if i % 2 == 0 else 0.07)
-            star.append((x + s * 0.28 + r * math.cos(ang),
-                         y + s * 0.24 + r * math.sin(ang)))
-        d.polygon(star, fill=RED)
+        burst = []
+        for i in range(16):
+            ang = 3.14159 * i / 8
+            r = s * (0.13 if i % 2 == 0 else 0.06)
+            burst.append((x + s * 0.28 + r * math.cos(ang),
+                          y + s * 0.30 + r * math.sin(ang)))
+        d.polygon(burst, fill=RED)
     else:
         raise ValueError("unknown icon kind %r" % kind)
 
