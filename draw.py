@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Render the make.fun news-image-20261126 front page as a 1024x1024 PNG.
 
-Thirty-six stories that happened or were first reported on Thursday
-26 November 2026, spread over nine regions. Every story carries its own
-region kicker and the date 26 NOV 2026; items first reported that day are
+v2: adds a UTC timeline strip, a small drawn scene beside every hero and
+main story, and reworked map labels with clean leader lines. Thirty-six
+stories that happened or were first reported on Thursday 26 November
+2026, spread over nine regions. Every story carries its own region
+kicker and the date 26 NOV 2026; items first reported that day are
 marked REPORTED, unverified claims are marked CLAIMED.
 
 Page plan, top to bottom: masthead, three hero stories, a schematic
 world map with a per-region count beside a BY THE NUMBERS strip, twelve
-main stories in three columns, twenty-one briefs in three columns, and a
-footer stating the dating rule and the sources. Nothing here touches the
-network; the PNG bytes are a pure function of this file.
+main stories in three columns, twenty-one briefs in three columns, a UTC
+timeline of the day, and a footer stating the dating rule and the
+sources. Nothing here touches the network; the PNG bytes are a pure
+function of this file.
 
 Build-time only — this script needs Pillow. The submitted program,
 main.py, is standard-library only: it copies the finished PNG into the
@@ -20,6 +23,7 @@ Run:  python3 draw.py        # writes entry.png next to this file
 """
 
 import hashlib
+import math
 import os
 
 from PIL import Image, ImageDraw, ImageFont
@@ -55,21 +59,24 @@ SANS_B = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
 HEROES = [
     {
         "region": "MIDDLE EAST",
-        "head": "Israel kills nine in Gaza overnight",
+        "head": "Israel kills nine in Gaza",
         "deck": "Third straight night of strikes despite the ceasefire.",
         "tag": "",
+        "icon": "burst",
     },
     {
         "region": "EUROPE",
         "head": "EU splits over \u20ac45bn loan",
         "deck": "Brussels splits over the Ukraine loan and a \u20ac1.6tn budget.",
         "tag": "",
+        "icon": "stars",
     },
     {
         "region": "AFRICA",
-        "head": "DR Congo Ebola tops 12,021 cases",
+        "head": "DR Congo Ebola tops 12,021",
         "deck": "5,904 dead in the fastest-growing Ebola outbreak on record.",
         "tag": "",
+        "icon": "virus",
     },
 ]
 
@@ -79,72 +86,84 @@ MAINS = [
         "head": "Russian missiles hit Kyiv mall, seven hurt",
         "deck": "113 drones plus Iskander missiles.",
         "tag": "",
+        "icon": "missile",
     },
     {
         "region": "EUROPE",
         "head": "Russian drone kills couple in Kharkiv flat",
         "deck": "Two dead, three hurt; hospital hit.",
         "tag": "",
+        "icon": "building",
     },
     {
         "region": "EUROPE",
         "head": "Russia hits two grain ships near Odesa",
         "deck": "100,000+ tonnes of grain aboard.",
         "tag": "",
+        "icon": "ship",
     },
     {
         "region": "MIDDLE EAST",
         "head": "Saudi coalition intercepts three Houthi missiles",
         "deck": "Two were aimed at Riyadh.",
         "tag": "",
+        "icon": "shield",
     },
     {
         "region": "EUROPE",
         "head": "UK writes to 100,000 reservists",
         "deck": "First such letters since the Cold War.",
         "tag": "",
+        "icon": "envelope",
     },
     {
         "region": "EAST ASIA",
         "head": "Bank of Korea hikes to 3.25%",
         "deck": "25-point rise on the AI chip boom.",
         "tag": "",
+        "icon": "chip",
     },
     {
         "region": "EAST ASIA",
         "head": "Kim orders wider tactical-nuke deployment",
         "deck": "KCNA reports the order.",
         "tag": "REPORTED",
+        "icon": "atom",
     },
     {
         "region": "MIDDLE EAST",
         "head": "Blast near tanker 50 miles west of Dubai",
         "deck": "UKMTO reports it; cause unclear.",
         "tag": "REPORTED",
+        "icon": "tanker",
     },
     {
         "region": "NORTH AMERICA",
         "head": "Macy's 100th parade postponed",
         "deck": "First weather postponement ever.",
         "tag": "REPORTED",
+        "icon": "balloon",
     },
     {
         "region": "LATIN AMERICA",
         "head": "Brazil blasts \u2018unacceptable\u2019 US tariffs",
         "deck": "Lula rejects 10% Embraer duty.",
         "tag": "REPORTED",
+        "icon": "container",
     },
     {
         "region": "AFRICA",
         "head": "Cairo tanker fire kills 31",
         "deck": "Tanker overturns on Giza ring road.",
         "tag": "REPORTED",
+        "icon": "flame",
     },
     {
         "region": "SOUTH ASIA",
         "head": "Modi marks Constitution Day, vows women's quota",
         "deck": 'PM vows: "no one can stop" the bill.',
         "tag": "",
+        "icon": "dome",
     },
 ]
 
@@ -193,6 +212,167 @@ NUMBERS = [
     ("3.25%", "BANK OF KOREA RATE"),
     ("31", "KILLED, CAIRO FIRE"),
 ]
+
+# UTC timeline of the day. Clock times are verified only: BoK press
+# conference 02:10 UTC (Reuters), UK letters confirmed 09:22 UTC (Sky
+# News), ECB account 12:30 UTC (13:30 CET). Overnight and morning
+# events carry phase labels, never invented clock times.
+TIMELINE = [
+    ("NIGHT", "GAZA STRIKES"),
+    ("NIGHT", "RIYADH INTERCEPTS"),
+    ("NIGHT", "KYIV MALL HIT"),
+    ("02:10", "BOK: 3.25%"),
+    ("MORNING", "KHARKIV DRONE"),
+    ("09:22", "UK RESERVISTS"),
+    ("12:30", "ECB ACCOUNT"),
+]
+
+
+def _pts(x, y, s, fracs):
+    """Scale fractional (fx, fy) points into absolute pixels."""
+    return [(x + fx * s, y + fy * s) for fx, fy in fracs]
+
+
+def draw_icon(d, kind, x, y, s):
+    """One small sketch-style scene, drawn with plain vector shapes.
+
+    (x, y) is the top-left of an s-by-s box. Ink outlines, red accents;
+    nothing here may cross the box edge, so icons never touch text.
+    """
+    cx, cy = x + s / 2, y + s / 2
+    if kind == "burst":
+        star = []
+        for i in range(16):
+            ang = 3.14159 * i / 8
+            r = s * (0.48 if i % 2 == 0 else 0.18)
+            star.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+        d.polygon(star, fill=RED)
+        d.ellipse([cx - s * 0.1, cy - s * 0.1, cx + s * 0.1, cy + s * 0.1],
+                  fill=PAPER)
+    elif kind == "stars":
+        d.ellipse([x + s * 0.08, y + s * 0.08, x + s * 0.92, y + s * 0.92],
+                  outline=INK, width=2)
+        for i in range(12):
+            ang = 3.14159 * 2 * i / 12
+            px = cx + s * 0.33 * math.cos(ang)
+            py = cy + s * 0.33 * math.sin(ang)
+            d.ellipse([px - 2, py - 2, px + 2, py + 2], fill=RED)
+        d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=INK)
+    elif kind == "virus":
+        for i in range(8):
+            ang = 3.14159 * 2 * i / 8
+            x1 = cx + s * 0.26 * math.cos(ang)
+            y1 = cy + s * 0.26 * math.sin(ang)
+            x2 = cx + s * 0.44 * math.cos(ang)
+            y2 = cy + s * 0.44 * math.sin(ang)
+            d.line([(x1, y1), (x2, y2)], fill=INK, width=2)
+            d.ellipse([x2 - 2, y2 - 2, x2 + 2, y2 + 2], fill=RED)
+        d.ellipse([cx - s * 0.26, cy - s * 0.26, cx + s * 0.26, cy + s * 0.26],
+                  outline=INK, width=2)
+        d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=RED)
+    elif kind == "missile":
+        d.polygon(_pts(x, y, s, [(0.30, 0.72), (0.52, 0.18), (0.72, 0.30),
+                                 (0.50, 0.84)]), outline=INK, width=2)
+        d.polygon(_pts(x, y, s, [(0.30, 0.72), (0.14, 0.86), (0.38, 0.88)]),
+                  outline=INK, width=2)
+        d.polygon(_pts(x, y, s, [(0.50, 0.84), (0.62, 0.98), (0.72, 0.78)]),
+                  fill=RED)
+        d.line([(x + s * 0.52, y + s * 0.18), (x + s * 0.72, y + s * 0.30)],
+               fill=INK, width=2)
+    elif kind == "building":
+        d.rectangle([x + s * 0.22, y + s * 0.18, x + s * 0.78, y + s * 0.88],
+                    outline=INK, width=2)
+        for wy in (0.34, 0.54, 0.74):
+            for wx in (0.36, 0.64):
+                d.rectangle([x + wx * s - 2, y + wy * s - 2,
+                             x + wx * s + 2, y + wy * s + 2], fill=GREY)
+        d.line(_pts(x, y, s, [(0.50, 0.18), (0.44, 0.40), (0.56, 0.58),
+                              (0.46, 0.78)]), fill=RED, width=2)
+    elif kind == "ship":
+        d.polygon(_pts(x, y, s, [(0.12, 0.58), (0.88, 0.58), (0.74, 0.82),
+                                 (0.26, 0.82)]), outline=INK, width=2)
+        d.line([(cx, y + s * 0.58), (cx, y + s * 0.16)], fill=INK, width=2)
+        d.polygon(_pts(x, y, s, [(0.50, 0.16), (0.50, 0.52), (0.78, 0.52)]),
+                  fill=RED)
+        d.line([(x + s * 0.10, y + s * 0.92), (x + s * 0.38, y + s * 0.92)],
+               fill=GREY, width=2)
+        d.line([(x + s * 0.58, y + s * 0.92), (x + s * 0.90, y + s * 0.92)],
+               fill=GREY, width=2)
+    elif kind == "shield":
+        d.polygon(_pts(x, y, s, [(0.50, 0.08), (0.86, 0.24), (0.86, 0.56),
+                                 (0.50, 0.92), (0.14, 0.56), (0.14, 0.24)]),
+                  outline=INK, width=2)
+        d.line(_pts(x, y, s, [(0.32, 0.50), (0.46, 0.66), (0.70, 0.34)]),
+               fill=RED, width=3)
+    elif kind == "envelope":
+        d.rectangle([x + s * 0.12, y + s * 0.24, x + s * 0.88, y + s * 0.80],
+                    outline=INK, width=2)
+        d.line(_pts(x, y, s, [(0.12, 0.24), (0.50, 0.56), (0.88, 0.24)]),
+               fill=INK, width=2)
+        d.line(_pts(x, y, s, [(0.24, 0.64), (0.76, 0.64)]), fill=RED, width=2)
+    elif kind == "chip":
+        d.rectangle([x + s * 0.26, y + s * 0.26, x + s * 0.74, y + s * 0.74],
+                    outline=INK, width=2)
+        d.rectangle([x + s * 0.42, y + s * 0.42, x + s * 0.58, y + s * 0.58],
+                    fill=RED)
+        for t in (0.36, 0.50, 0.64):
+            d.line([(x + t * s, y + s * 0.12), (x + t * s, y + s * 0.26)],
+                   fill=INK, width=2)
+            d.line([(x + t * s, y + s * 0.74), (x + t * s, y + s * 0.88)],
+                   fill=INK, width=2)
+            d.line([(x + s * 0.12, y + t * s), (x + s * 0.26, y + t * s)],
+                   fill=INK, width=2)
+            d.line([(x + s * 0.74, y + t * s), (x + s * 0.88, y + t * s)],
+                   fill=INK, width=2)
+    elif kind == "atom":
+        d.ellipse([x + s * 0.12, y + s * 0.30, x + s * 0.88, y + s * 0.70],
+                  outline=INK, width=2)
+        d.ellipse([x + s * 0.30, y + s * 0.12, x + s * 0.70, y + s * 0.88],
+                  outline=INK, width=2)
+        d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=RED)
+    elif kind == "balloon":
+        d.ellipse([x + s * 0.22, y + s * 0.06, x + s * 0.78, y + s * 0.58],
+                  outline=RED, width=2)
+        d.line(_pts(x, y, s, [(0.50, 0.58), (0.42, 0.72), (0.58, 0.84),
+                              (0.50, 0.94)]), fill=INK, width=2)
+    elif kind == "flame":
+        d.polygon(_pts(x, y, s, [(0.50, 0.06), (0.72, 0.34), (0.84, 0.58),
+                                 (0.68, 0.88), (0.32, 0.88), (0.16, 0.58),
+                                 (0.28, 0.34)]), fill=RED)
+        d.polygon(_pts(x, y, s, [(0.50, 0.42), (0.62, 0.60), (0.56, 0.80),
+                                 (0.44, 0.80), (0.38, 0.60)]), fill=PAPER)
+    elif kind == "dome":
+        d.pieslice([x + s * 0.20, y + s * 0.06, x + s * 0.80, y + s * 0.66],
+                   start=180, end=360, outline=INK, width=2)
+        for wx in (0.32, 0.50, 0.68):
+            d.line([(x + wx * s, y + s * 0.62), (x + wx * s, y + s * 0.86)],
+                   fill=INK, width=2)
+        d.line([(x + s * 0.14, y + s * 0.88), (x + s * 0.86, y + s * 0.88)],
+               fill=INK, width=2)
+        d.line([(x + s * 0.50, y + s * 0.02), (x + s * 0.50, y + s * 0.08)],
+               fill=RED, width=2)
+    elif kind == "container":
+        d.rectangle([x + s * 0.10, y + s * 0.24, x + s * 0.90, y + s * 0.76],
+                    outline=INK, width=2)
+        for wx in (0.30, 0.50, 0.70):
+            d.line([(x + wx * s, y + s * 0.24), (x + wx * s, y + s * 0.76)],
+                   fill=GREY, width=2)
+        d.line([(x + s * 0.10, y + s * 0.76), (x + s * 0.90, y + s * 0.76)],
+               fill=RED, width=2)
+    elif kind == "tanker":
+        d.polygon(_pts(x, y, s, [(0.10, 0.62), (0.90, 0.62), (0.76, 0.84),
+                                 (0.24, 0.84)]), outline=INK, width=2)
+        d.rectangle([x + s * 0.58, y + s * 0.34, x + s * 0.76, y + s * 0.62],
+                    outline=INK, width=2)
+        star = []
+        for i in range(10):
+            ang = 3.14159 * i / 5
+            r = s * (0.16 if i % 2 == 0 else 0.07)
+            star.append((x + s * 0.28 + r * math.cos(ang),
+                         y + s * 0.24 + r * math.sin(ang)))
+        d.polygon(star, fill=RED)
+    else:
+        raise ValueError("unknown icon kind %r" % kind)
 
 # Schematic continents, drawn in a 640 x 172 box (map-local coordinates).
 CONTINENTS = [
@@ -304,11 +484,18 @@ class Page:
         d.text((cx, y), stamp, font=date_f, fill=GREY)
 
     def headline_block(self, x, y, width, head, deck, head_size,
-                       head_max_lines, deck_max_lines, deck_size=16):
-        """Headline (serif bold) over a deck (sans); returns the bottom y."""
+                       head_max_lines, deck_max_lines, deck_size=16,
+                       head_width=None):
+        """Headline (serif bold) over a deck (sans); returns the bottom y.
+
+        head_width narrows only the headline (so a scene icon can sit at
+        the right of the first headline line); the deck keeps full width.
+        """
         d = self.draw
         head_f = font(SERIF, head_size)
-        lines = fit_or_fail(d, head, head_f, width, head_max_lines, head)
+        lines = fit_or_fail(d, head, head_f,
+                            head_width if head_width is not None else width,
+                            head_max_lines, head)
         yy = y
         for line in lines:
             d.text((x, yy), line, font=head_f, fill=INK)
@@ -321,23 +508,24 @@ class Page:
         return yy
 
 # ------------------------------------------------------------- page layout
-# Vertical budget (must stay <= 1024): top 12 + masthead 80 + gaps +
-# heroes 140 + map 172 + mains 4x78 + briefs header 18 + briefs 7x34 +
-# footer 14 = 1016.
-MASTHEAD_H = 80
-HERO_H = 140
+# Vertical budget (must stay <= 1024): top 12 + masthead 76 + gaps +
+# heroes 128 + map 172 + mains 4x74 + briefs header 18 + briefs 7x31 +
+# timeline 56 + footer 14 = 1013.
+MASTHEAD_H = 76
+HERO_H = 128
 MAP_H = 172
-MAIN_ROW_H = 78
+MAIN_ROW_H = 74
 BRIEF_HEAD_H = 18
-BRIEF_ROW_H = 34
+BRIEF_ROW_H = 31
+TIMELINE_H = 56
 FOOTER_H = 14
 
 
 def draw_masthead(page):
     d = page.draw
-    title = font(SERIF, 48)
+    title = font(SERIF, 46)
     d.text((MARGIN, page.y), "THE WORLD IN ONE DAY", font=title, fill=INK)
-    page.y += 62
+    page.y += 58
     page.rule(MARGIN, PAGE_W - MARGIN, page.y, width=3, colour=INK)
     page.y += 8
     meta = font(SANS_B, 15)
@@ -355,9 +543,13 @@ def draw_heroes(page):
     for i, story in enumerate(HEROES):
         x = starts[i]
         page.kicker_line(x, top + 2, story["region"], story["tag"], width)
+        # Scene icon at the right of the first headline line; the
+        # headline narrows so text can never run under the icon.
+        draw_icon(page.draw, story["icon"], x + width - 42, top + 24, 36)
         bottom = page.headline_block(
             x, top + 22, width, story["head"], story["deck"],
-            head_size=30, head_max_lines=2, deck_max_lines=2, deck_size=16)
+            head_size=28, head_max_lines=2, deck_max_lines=2, deck_size=16,
+            head_width=width - 48)
         if bottom > top + HERO_H:
             raise ValueError("hero %d overflows its slot" % i)
     page.y = top + HERO_H
@@ -382,28 +574,39 @@ def draw_map(page, x0, y0, width, height):
     for poly in CONTINENTS:
         d.polygon([pt(px, py) for px, py in poly], fill=LAND, outline=INK)
 
+    # (name, count, label x, label y, dot on the polygon or None).
+    # Labels sit in open sea, never on a polygon; a leader line runs
+    # from the END of the label text to the dot, never through the text.
+    # The Middle East dot is far above its label, so its leader drops
+    # from the top of the label instead of from the text end.
     labels = [
-        ("NORTH AMERICA", 5, 34, 34, None),
-        ("LATIN AMERICA", 3, 24, 100, (152, 112)),
-        ("EUROPE", 6, 235, 28, (322, 34)),
-        ("AFRICA", 4, 318, 96, None),
-        ("MIDDLE EAST", 3, 428, 96, (410, 64)),
+        ("NORTH AMERICA", 5, 30, 30, None),
+        ("LATIN AMERICA", 3, 28, 122, (172, 128)),
+        ("EUROPE", 6, 238, 26, (352, 30)),
+        ("AFRICA", 4, 328, 98, None),
+        ("MIDDLE EAST", 3, 398, 150, (408, 62)),
         ("EAST ASIA", 8, 462, 28, None),
         ("SOUTH ASIA", 2, 462, 50, None),
-        ("SE ASIA", 3, 428, 130, (540, 104)),
-        ("OCEANIA", 2, 470, 152, (582, 138)),
+        ("SE ASIA", 3, 455, 105, (543, 100)),
+        ("OCEANIA", 2, 470, 132, (582, 138)),
     ]
     lab_f = font(SANS_B, 13)
     num_f = font(SANS_B, 13)
     for name, count, lx, ly, anchor in labels:
         tx, ty = pt(lx, ly)
-        if anchor is not None:
-            ax, ay = pt(*anchor)
-            d.line([(tx - 4, ty + 6), (ax, ay)], fill=GREY, width=1)
-            d.ellipse([ax - 3, ay - 3, ax + 3, ay + 3], fill=RED)
         d.text((tx, ty), name, font=lab_f, fill=INK)
         nx = tx + text_width(d, name, lab_f) + 5
         d.text((nx, ty), str(count), font=num_f, fill=RED)
+        if anchor is not None:
+            ax, ay = pt(*anchor)
+            if ax < tx:
+                # Dot is above-left of the label: leader from label top.
+                sx0, sy0 = tx + 18, ty - 3
+            else:
+                # Dot is right of the label: leader from the text end.
+                sx0, sy0 = nx + text_width(d, str(count), num_f) + 4, ty + 6
+            d.line([(sx0, sy0), (ax, ay)], fill=GREY, width=1)
+            d.ellipse([ax - 3, ay - 3, ax + 3, ay + 3], fill=RED)
 
 
 def draw_numbers(page, x0, y0, width, height):
@@ -442,10 +645,11 @@ def draw_mains(page):
             x = starts[col]
             y = top + row * MAIN_ROW_H
             page.kicker_line(x, y, story["region"], story["tag"], width)
+            draw_icon(page.draw, story["icon"], x + width - 30, y + 18, 26)
             bottom = page.headline_block(
                 x, y + 17, width, story["head"], story["deck"],
-                head_size=19, head_max_lines=2, deck_max_lines=1,
-                deck_size=15)
+                head_size=18, head_max_lines=2, deck_max_lines=1,
+                deck_size=15, head_width=width - 36)
             if bottom > y + MAIN_ROW_H:
                 raise ValueError("main %r overflows its slot" % story["head"])
     page.y = top + 4 * MAIN_ROW_H
@@ -466,10 +670,43 @@ def draw_briefs(page):
             x = starts[col]
             y = top + row * BRIEF_ROW_H
             page.kicker_line(x, y, region, tag, width, size=13)
-            head_f2 = font(SANS_B, 16)
+            head_f2 = font(SANS_B, 15)
             line = shorten(d, head, head_f2, width)
             d.text((x, y + 14), line, font=head_f2, fill=INK)
     page.y = top + 7 * BRIEF_ROW_H
+
+
+def draw_timeline(page):
+    """The day in UTC: overnight events first, then the verified clock
+    times (BoK 02:10, UK 09:22, ECB 12:30). Times above the line, short
+    event labels below it; first and last nodes are inset so no label
+    can run past the page margins."""
+    d = page.draw
+    top = page.y
+    title = font(SANS_B, 13)
+    d.text((MARGIN, top), "THE DAY IN UTC", font=title, fill=RED)
+    note = font(SANS, 12)
+    right = "ALL TIMES UTC"
+    d.text((PAGE_W - MARGIN - text_width(d, right, note), top),
+           right, font=note, fill=GREY)
+    line_y = top + 30
+    d.line([(MARGIN, line_y), (PAGE_W - MARGIN, line_y)], fill=RULE, width=2)
+    n = len(TIMELINE)
+    x0 = MARGIN + 60
+    x1 = PAGE_W - MARGIN - 60
+    step = (x1 - x0) / (n - 1)
+    time_f = font(SANS_B, 12)
+    event_f = font(SANS, 12)
+    for i, (when, what) in enumerate(TIMELINE):
+        cx = x0 + i * step
+        d.ellipse([cx - 4, line_y - 4, cx + 4, line_y + 4], fill=RED)
+        tw = text_width(d, when, time_f)
+        d.text((cx - tw / 2, top + 14), when, font=time_f, fill=INK)
+        ew = text_width(d, what, event_f)
+        ex = cx - ew / 2
+        ex = max(MARGIN, min(ex, PAGE_W - MARGIN - ew))
+        d.text((ex, line_y + 8), what, font=event_f, fill=INK)
+    page.y = top + TIMELINE_H
 
 
 def draw_footer(page):
@@ -490,15 +727,17 @@ def render():
         raise ValueError("region counts add up to %d, not 36" % counted)
     page = Page()
     draw_masthead(page)
-    page.y += 5
+    page.y += 4
     draw_heroes(page)
-    page.y += 5
+    page.y += 4
     draw_map_band(page)
-    page.y += 5
+    page.y += 4
     draw_mains(page)
-    page.y += 5
+    page.y += 4
     draw_briefs(page)
-    page.y += 6
+    page.y += 4
+    draw_timeline(page)
+    page.y += 4
     draw_footer(page)
     if page.y > PAGE_H:
         raise ValueError("page overflows: cursor at %d" % page.y)

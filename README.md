@@ -6,10 +6,14 @@
 
 A one-page newspaper front page that sums up Thursday, 26 November 2026
 in a single 1024×1024 image: 36 verified stories across 9 regions.
-Three heroes lead the page — Israel kills nine in Gaza overnight, the EU
-splits over a €45bn Ukraine loan, and DR Congo Ebola tops 12,021 cases —
-followed by a schematic world map with a per-region story count, a
-BY THE NUMBERS strip, twelve main stories and twenty-one briefs.
+Three heroes lead the page — Israel kills nine in Gaza, the EU splits
+over a €45bn Ukraine loan, and DR Congo Ebola tops 12,021 — followed by
+a schematic world map with a per-region story count, a BY THE NUMBERS
+strip, twelve main stories and twenty-one briefs. v2 adds a UTC timeline
+of the day (overnight strikes, the 02:10 BoK press conference, the 09:22
+UK reservist letters, the 12:30 ECB account), a small drawn scene beside
+every hero and main story, and reworked map labels with clean leader
+lines.
 
 Every story happened or was first reported on 26 November 2026, and every
 story carries its own date line. Items first reported that day are marked
@@ -34,8 +38,8 @@ python3 draw.py
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
 ```
 
-That writes `out/entry.png` (215,925 bytes, sha256
-`ce63626ad780db508d712cfb560bdcc3a24f35526b5bc12364d7a72e40292782`).
+That writes `out/entry.png` (216,647 bytes, sha256
+`d1ab39202bbf531dd5d25b7eb5e99a91084d45565fc7beb8e6e209bc06e7327b`).
 Without `MAKEFUN_OUTPUT_DIR` set, the image goes to `/output/entry.png`.
 Running `main.py` twice from any working directory writes byte-identical
 output.
