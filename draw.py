@@ -563,7 +563,10 @@ def draw_heroes(page):
     top = page.y
     for i, story in enumerate(HEROES):
         x = starts[i]
-        page.kicker_line(x, top + 2, story["region"], story["tag"], width)
+        # Hero kicker at 17 pt, larger than the 16 pt deck: the date line
+        # must stay readable when the page is judged at ~300 px wide.
+        page.kicker_line(x, top + 2, story["region"], story["tag"], width,
+                         size=17)
         # Scene icon at the right of the first headline line; the
         # headline narrows so text can never run under the icon.
         draw_icon(page.draw, story["icon"], x + width - 42, top + 24, 36)

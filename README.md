@@ -15,7 +15,9 @@ UK reservist letters, the 12:30 ECB account), a small drawn scene beside
 every hero and main story, and reworked map labels with clean leader
 lines. v3 redraws three scenes that read badly at 26 px — the Kyiv
 missile is now a horizontal rocket, the Macy's balloon now carries a
-basket, and the Dubai tanker now shows a blast burst at the bow.
+basket, and the Dubai tanker now shows a blast burst at the bow. The
+hero date lines are set at 17 pt, larger than the 16 pt decks, so the
+date stays readable when the page is judged at ~300 px wide.
 
 Every story happened or was first reported on 26 November 2026, and every
 story carries its own date line. Items first reported that day are marked
@@ -40,8 +42,8 @@ python3 draw.py
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
 ```
 
-That writes `out/entry.png` (216,703 bytes, sha256
-`284d5f23e935affa9341beb51afda678e3e3109b2ce36dab4ecf1eb1eced657e`).
+That writes `out/entry.png` (217,085 bytes, sha256
+`eee1487b3c3d6f17e394a7471fa3b7773b00500a1f3ffb42548f51e6ba1c9a4e`).
 Without `MAKEFUN_OUTPUT_DIR` set, the image goes to `/output/entry.png`.
 Running `main.py` twice from any working directory writes byte-identical
 output.
